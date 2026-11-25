@@ -130,7 +130,9 @@ int psx_main(const int argc, const char* const* const argv) noexcept {
 
 #ifdef ANDROID
 extern "C"{
-// (all of these are called from the java side: exported and kept explicitly, as the rest of them are)
+// (all of these are called from the java side: exported and kept explicitly, as the rest of them are).
+// The queries return an int: JNA reads a java 'boolean' result as a 32 bit int, and of a returned C++ 'bool' only the low byte
+// is defined on arm64 (AAPCS64 leaves the rest of the register unspecified).
 __attribute__((used)) __attribute__((visibility("default")))
 void resumeSound() {
 }
@@ -140,17 +142,17 @@ void pauseSound() {
 }
 
 __attribute__((used)) __attribute__((visibility("default")))
-bool needToShowScreenControls() {
-    return true;
+int needToShowScreenControls() {
+    return 1;
 }
 
 __attribute__((used)) __attribute__((visibility("default")))
-bool needToInvokeMouseButtonsEvents(){
-    return false;
+int needToInvokeMouseButtonsEvents(){
+    return 0;
 }
 __attribute__((used)) __attribute__((visibility("default")))
-bool needToReInitGameControllers (){
-    return false;
+int needToReInitGameControllers (){
+    return 0;
 }
 }
 #endif

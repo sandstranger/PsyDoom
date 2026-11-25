@@ -24,6 +24,7 @@
 
 #include <chrono>
 #include <md5.h>
+#include <mutex>
 #include <SDL.h>
 #include <thread>
 
@@ -39,11 +40,14 @@ typedef std::chrono::high_resolution_clock::time_point timepoint_t;
 static timepoint_t gLastPlatformUpdateTime = {};
 
 #if ANDROID
+// Set by the launcher through JNA (on the java side's thread), read on the game's: guarded
+static std::mutex g_pathToUserFolderMutex;
 static std::string g_pathToUserFolder;
 extern "C"{
 __attribute__((used)) __attribute__((visibility("default")))
 void setPathToUserFolder (const char *pathToUserFolder) {
-    g_pathToUserFolder = pathToUserFolder;
+    std::lock_guard<std::mutex> lock(g_pathToUserFolderMutex);
+    g_pathToUserFolder = (pathToUserFolder) ? pathToUserFolder : "";   // (JNA passes null for a null String: a std::string of null is undefined)
 }
 }
 
@@ -106,7 +110,12 @@ std::string getOrCreateUserDataFolder() noexcept {
 #else
     std::string saveFileOrg = SAVE_FILE_ORG;
     std::string saveFileProduct = SAVE_FILE_PRODUCT;
-    std::string path = g_pathToUserFolder + "/" + saveFileOrg + "/" + saveFileProduct + "/";
+    std::string userFolder;
+    {
+        std::lock_guard<std::mutex> lock(g_pathToUserFolderMutex);
+        userFolder = g_pathToUserFolder;
+    }
+    std::string path = userFolder + "/" + saveFileOrg + "/" + saveFileProduct + "/";
     return path;
 #endif
 }

@@ -21,6 +21,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstring>
+#include <mutex>
 #include <SDL.h>
 
 BEGIN_NAMESPACE(VRenderer)
@@ -68,14 +69,17 @@ static float gMouseWheelAxisMovements[NUM_MOUSE_WHEEL_AXES];
 static bool gbWindowFocusJustLost;
 
 #if ANDROID
+    // Both set by the launcher through JNA (on the java side's thread) and used on the game's: guarded / atomic
+    static std::mutex g_pathToSDLControllerDBMutex;
     static std::string g_pathToSDLControllerDB;
     typedef void (*forceLandScapeActivityOrientationDelegate)();
-    static forceLandScapeActivityOrientationDelegate activityOrientationChangerInstance = nullptr;
+    static std::atomic<forceLandScapeActivityOrientationDelegate> activityOrientationChangerInstance(nullptr);
 
 extern "C"{
 __attribute__((used)) __attribute__((visibility("default")))
 void setPathToSDLControllerDB (const char *pathToSDLControllerDB){
-    g_pathToSDLControllerDB = pathToSDLControllerDB;
+    std::lock_guard<std::mutex> lock(g_pathToSDLControllerDBMutex);
+    g_pathToSDLControllerDB = (pathToSDLControllerDB) ? pathToSDLControllerDB : "";    // (JNA passes null for a null String)
 }
 }
 #endif
@@ -328,8 +332,10 @@ static void handleSdlEvents() noexcept {
 
     while (SDL_PollEvent(&sdlEvent) != 0) {
 #if ANDROID
-        if (sdlEvent.type == SDL_APP_DIDENTERFOREGROUND && activityOrientationChangerInstance!= nullptr){
-            activityOrientationChangerInstance();
+        if (sdlEvent.type == SDL_APP_DIDENTERFOREGROUND) {
+            if (const forceLandScapeActivityOrientationDelegate callback = activityOrientationChangerInstance.load()) {
+                callback();
+            }
         }
 #endif
         switch (sdlEvent.type) {
@@ -631,7 +637,12 @@ void init() noexcept {
 
 #ifdef ANDROID
     SDL_AddEventWatch(AndroidLifeCycleEventFilter, nullptr);
-    const auto pathToSdl2ControllerDb = g_pathToSDLControllerDB.c_str();
+    std::string pathToSdl2ControllerDbStr;
+    {
+        std::lock_guard<std::mutex> lock(g_pathToSDLControllerDBMutex);
+        pathToSdl2ControllerDbStr = g_pathToSDLControllerDB;
+    }
+    const auto pathToSdl2ControllerDb = pathToSdl2ControllerDbStr.c_str();
     if (SDL_GameControllerAddMappingsFromFile(pathToSdl2ControllerDb) < 0) {
         SDL_Log("Couldn't load mappings: %s\n", SDL_GetError());
     } else{

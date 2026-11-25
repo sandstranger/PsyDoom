@@ -10,17 +10,20 @@
 #include "VideoSurface_SDL.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <SDL.h>
 
 BEGIN_NAMESPACE(Video)
 
 #if ANDROID
-static bool g_useGLES2_0 = false;
+// Set by the launcher through JNA (on the java side's thread), read on the game's
+static std::atomic<bool> g_useGLES2_0(false);
 extern "C"{
+// (an int: JNA passes a java 'boolean' as a 32 bit int, not as a C++ 'bool')
 __attribute__((used)) __attribute__((visibility("default")))
-void setUseGLES2_0State(const bool useGLES2_0) {
-    g_useGLES2_0 = useGLES2_0;
+void setUseGLES2_0State(const int useGLES2_0) {
+    g_useGLES2_0 = (useGLES2_0 != 0);
 }
 }
 #endif
