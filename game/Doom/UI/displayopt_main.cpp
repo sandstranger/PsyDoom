@@ -28,6 +28,10 @@
 #include <cstdio>
 
 // The available menu items
+// PsyDoom: in an anonymous namespace - other menus have their own, different 'MenuItem' types, and one name for
+// several types across the program is an ODR violation (link time optimization merges them by name).
+namespace {
+
 enum MenuItem : int32_t {
     menu_gamma_adjust,
     menu_stat_display,
@@ -38,6 +42,8 @@ enum MenuItem : int32_t {
     menu_exit,
     num_menu_items
 };
+
+}  // namespace
 
 //------------------------------------------------------------------------------------------------------------------------------------------
 // Draw the cursor at the specified position

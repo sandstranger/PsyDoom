@@ -20,6 +20,7 @@
 #include "PsyDoom/Vulkan/VTypes.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -152,7 +153,7 @@ bool gbUsingGammaAdjustThisFrame;   // Whether gamma adjustment is used this fra
 
 static SDL_Window*  gpWindow;
 static bool         gbInitialized;
-static bool         gbAppInBackground;
+static std::atomic<bool> gbAppInBackground;    // Set on the java side's thread (Android's lifecycle event watch), read on the game's
 static bool         gbIsRendering;
 static RenderPath   gCurRenderPath = RenderPath::Main;
 static RenderPath   gNextRenderPath = RenderPath::Main;

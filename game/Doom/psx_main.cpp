@@ -130,16 +130,21 @@ int psx_main(const int argc, const char* const* const argv) noexcept {
 
 #ifdef ANDROID
 extern "C"{
+// (all of these are called from the java side: exported and kept explicitly, as the rest of them are)
+__attribute__((used)) __attribute__((visibility("default")))
 void resumeSound() {
 }
 
+__attribute__((used)) __attribute__((visibility("default")))
 void pauseSound() {
 }
 
+__attribute__((used)) __attribute__((visibility("default")))
 bool needToShowScreenControls() {
     return true;
 }
 
+__attribute__((used)) __attribute__((visibility("default")))
 bool needToInvokeMouseButtonsEvents(){
     return false;
 }

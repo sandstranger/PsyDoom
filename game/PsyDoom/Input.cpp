@@ -18,6 +18,7 @@
 #endif
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <SDL.h>
@@ -248,9 +249,15 @@ static void rescanGameControllers() noexcept {
 }
 
 #if ANDROID
+// Set by rescanGameControllersForced() on the java side's thread, acted on by update() on the game's
+static std::atomic<bool> gbRescanGameControllersRequested(false);
+
 extern "C" {
+__attribute__((used)) __attribute__((visibility("default")))
 void rescanGameControllersForced() {
-    rescanGameControllers();
+    // Only a request: the controller handles and the input lists belong to the game's thread, which was reading them while the
+    // java side's thread closed the controller and cleared them here.
+    gbRescanGameControllersRequested = true;
 }
 __attribute__((used)) __attribute__((visibility("default")))
 void onNativePause() {
@@ -262,13 +269,13 @@ void onNativeResume() {
 
 static int SDLCALL AndroidLifeCycleEventFilter(void*, SDL_Event* event)
 {
+    // SDL calls this watch on the java side's thread, as the activity pauses or resumes: here only what has to be done before
+    // the window surface goes (and only through atomics). The cursor, mouse grab and input flags were changed here too, racing
+    // the game's thread in SDL and in the game: that is done on the game's thread now, as the same events come out of the queue
+    // (handleSdlEvents()).
     switch (event->type)
     {
         case SDL_APP_WILLENTERBACKGROUND:
-            SDL_ShowCursor(SDL_DISABLE);
-            SDL_SetWindowGrab(Video::gpSdlWindow, SDL_FALSE);
-            SDL_SetRelativeMouseMode(SDL_FALSE);
-            gbWindowFocusJustLost = true;
             VRenderer::destroyVulkanSwapChain();
             #if PSYDOOM_GLES_RENDERER
                 if (Video::isUsingGlesVideoBackend()) {
@@ -277,13 +284,6 @@ static int SDLCALL AndroidLifeCycleEventFilter(void*, SDL_Event* event)
             #endif
             break;
         case SDL_APP_DIDENTERFOREGROUND:
-            SDL_ShowCursor(SDL_DISABLE);
-            SDL_SetRelativeMouseMode(SDL_TRUE);
-            SDL_SetWindowGrab(Video::gpSdlWindow, SDL_TRUE);
-            gbWindowFocusJustLost = false;
-            // Tell the game to ignore firing until the fire button is released.
-            // This prevents clicking on the window with a mouse for example triggering firing.
-            gbIgnoreCurrentAttack = true;
             VRenderer::recreateVulkanSwapChain();
             #if PSYDOOM_GLES_RENDERER
                 if (Video::isUsingGlesVideoBackend()) {
@@ -343,6 +343,26 @@ static void handleSdlEvents() noexcept {
                 // This makes resizing and such easier in windowed mode.
                 bConsumeEvents = true;
                 break;
+
+        #if ANDROID
+            // Android: what the lifecycle event watch used to do on the java side's thread (see AndroidLifeCycleEventFilter())
+            case SDL_APP_WILLENTERBACKGROUND:
+                SDL_ShowCursor(SDL_DISABLE);
+                SDL_SetWindowGrab(Video::gpSdlWindow, SDL_FALSE);
+                SDL_SetRelativeMouseMode(SDL_FALSE);
+                gbWindowFocusJustLost = true;
+                break;
+
+            case SDL_APP_DIDENTERFOREGROUND:
+                SDL_ShowCursor(SDL_DISABLE);
+                SDL_SetRelativeMouseMode(SDL_TRUE);
+                SDL_SetWindowGrab(Video::gpSdlWindow, SDL_TRUE);
+                gbWindowFocusJustLost = false;
+                // Tell the game to ignore firing until the fire button is released.
+                // This prevents clicking on the window with a mouse for example triggering firing.
+                gbIgnoreCurrentAttack = true;
+                break;
+        #endif
             case SDL_RENDER_DEVICE_RESET: {
                 // The GLES renderer has to make all of its GL objects again if the GL context was lost (SDL made a new one).
                 // The GLES renderer follows window size changes by itself.
@@ -705,6 +725,12 @@ void shutdown() noexcept {
 // Generates input events like key down; should be called once per frame
 //------------------------------------------------------------------------------------------------------------------------------------------
 void update() noexcept {
+    #if ANDROID
+        if (gbRescanGameControllersRequested.exchange(false)) {
+            rescanGameControllers();
+        }
+    #endif
+
     if (!ProgArgs::gbHeadlessMode) {
         handleSdlEvents();
     }

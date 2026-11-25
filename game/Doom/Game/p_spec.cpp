@@ -1570,7 +1570,7 @@ bool EV_DoDonut(line_t& line) noexcept {
                 P_AddThinker(floorMove.thinker);
                 pNextSector->specialdata = &floorMove;
 
-                floorMove.thinker.function = (think_t) &T_MoveFloor;
+                floorMove.thinker.function = &thinkerFn<&T_MoveFloor>;
                 floorMove.type = donutRaise;
                 floorMove.sector = pNextSector;
                 floorMove.direction = 1;
@@ -1593,7 +1593,7 @@ bool EV_DoDonut(line_t& line) noexcept {
                 P_AddThinker(floorMove.thinker);
                 sector.specialdata = &floorMove;
 
-                floorMove.thinker.function = (think_t) &T_MoveFloor;
+                floorMove.thinker.function = &thinkerFn<&T_MoveFloor>;
                 floorMove.type = lowerFloor;
                 floorMove.sector = &sector;
                 floorMove.direction = -1;
@@ -1617,7 +1617,7 @@ static void P_ScheduleDelayedAction(const int32_t delayTics, const delayed_actio
     delayaction_t& delayed = *(delayaction_t*) Z_Malloc(*gpMainMemZone, sizeof(delayaction_t), PU_LEVSPEC, nullptr);
     P_AddThinker(delayed.thinker);
 
-    delayed.thinker.function = (think_t) &T_DelayedAction;
+    delayed.thinker.function = &thinkerFn<&T_DelayedAction>;
     delayed.ticsleft = delayTics;
     delayed.actionfunc = actionFunc;
 }

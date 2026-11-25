@@ -293,7 +293,7 @@ bool EV_DoDoor(line_t& line, const vldoor_e doorType) noexcept {
 
         P_AddThinker(door.thinker);
 
-        door.thinker.function = (think_t) &T_VerticalDoor;
+        door.thinker.function = &thinkerFn<&T_VerticalDoor>;
         door.type = doorType;
         door.sector = &sector;
         door.speed = VDOORSPEED;
@@ -375,7 +375,7 @@ void EV_VerticalDoor(line_t& line, mobj_t& user) noexcept {
         // The special operating on the sector might not be a regular door, it could be a custom door or something else.
         // Detect that scenario here by checking the thinker function, and no-op if current thinker is incompatible:
         thinker_t* const pThinker = (thinker_t*) doorSector.specialdata;
-        const bool bIsNormalDoorThinker = (pThinker && (pThinker->function == (think_t) &T_VerticalDoor));
+        const bool bIsNormalDoorThinker = (pThinker && (pThinker->function == &thinkerFn<&T_VerticalDoor>));
 
         if (pThinker && (!bIsNormalDoorThinker))
             return;
@@ -437,7 +437,7 @@ void EV_VerticalDoor(line_t& line, mobj_t& user) noexcept {
     doorSector.specialdata = &newDoor;
 
     // Default door config
-    newDoor.thinker.function = (think_t) &T_VerticalDoor;
+    newDoor.thinker.function = &thinkerFn<&T_VerticalDoor>;
     newDoor.speed = VDOORSPEED;
     newDoor.sector = &doorSector;
     newDoor.direction = 1;
@@ -494,7 +494,7 @@ void P_SpawnDoorCloseIn30(sector_t& sector) noexcept {
     sector.special = 0;
 
     // Configure door settings
-    door.thinker.function = (think_t) &T_VerticalDoor;
+    door.thinker.function = &thinkerFn<&T_VerticalDoor>;
     door.sector = &sector;
     door.direction = 0;
     door.type = Normal;
@@ -519,7 +519,7 @@ void P_SpawnDoorRaiseIn5Mins(sector_t& sector, [[maybe_unused]] const int32_t se
     sector.special = 0;
 
     // Configure door settings
-    door.thinker.function = (think_t) &T_VerticalDoor;
+    door.thinker.function = &thinkerFn<&T_VerticalDoor>;
     door.sector = &sector;
     door.direction = 2;         // Do initial wait
     door.type = RaiseIn5Mins;
@@ -620,7 +620,7 @@ bool EV_DoCustomDoor(sector_t& sector, const CustomDoorDef& def) noexcept {
     vlcustomdoor_t& door = *(vlcustomdoor_t*) Z_Malloc(*gpMainMemZone, sizeof(vlcustomdoor_t), PU_LEVSPEC, nullptr);
     door = {};
     P_AddThinker(door.thinker);
-    door.thinker.function = (think_t) &T_CustomDoor;
+    door.thinker.function = &thinkerFn<&T_CustomDoor>;
     door.sector = &sector;
     sector.specialdata = &door;
 

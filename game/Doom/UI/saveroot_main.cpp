@@ -21,6 +21,10 @@
 #include "PsyDoom/Utils.h"
 #include "pw_main.h"
 
+// PsyDoom: in an anonymous namespace - other menus have their own, different 'MenuItem' types, and one name for
+// several types across the program is an ODR violation (link time optimization merges them by name).
+namespace {
+
 // The available menu items
 enum MenuItemType : uint32_t {
     menu_load,
@@ -38,6 +42,8 @@ struct MenuItem {
     int16_t         y;
     const char*     label;
 };
+
+}  // namespace
 
 // Menu layouts: main menu and in-game
 static const MenuItem gMenuItems_MainMenu[] = {

@@ -479,7 +479,7 @@ static void R_DrawFlatSpans(leaf_t& leaf, const int32_t planeViewZ, const textur
         // PsyDoom: added adjustments here to account for dual colored lighting.
         #if PSYDOOM_MODS
             uint8_t sectorR, sectorG, sectorB;
-            R_GetSectorDrawColor(*gpCurDrawSector, (planeViewZ << FRACBITS) + gViewZ, sectorR, sectorG, sectorB);
+            R_GetSectorDrawColor(*gpCurDrawSector, d_int_to_fixed(planeViewZ) + gViewZ, sectorR, sectorG, sectorB);
         #endif
 
         {

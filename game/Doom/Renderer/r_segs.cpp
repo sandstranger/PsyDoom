@@ -408,8 +408,8 @@ static void R_DrawWallPieceImpl(
         const fixed_t viewZ = gViewZ;
         const sector_t& sector = *gpCurDrawSector;
 
-        R_GetSectorDrawColor(sector, ((-yt) << FRACBITS) + viewZ, wtColR, wtColG, wtColB);
-        R_GetSectorDrawColor(sector, ((-yb) << FRACBITS) + viewZ, wbColR, wbColG, wbColB);
+        R_GetSectorDrawColor(sector, d_int_to_fixed(-yt) + viewZ, wtColR, wtColG, wtColB);
+        R_GetSectorDrawColor(sector, d_int_to_fixed(-yb) + viewZ, wbColR, wbColG, wbColB);    // (these can be negative: a left shift of those is undefined)
     #endif
 
     // Compute scale and y coordinate step per wall column

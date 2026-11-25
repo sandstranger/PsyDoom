@@ -302,7 +302,7 @@ bool EV_DoCeiling(line_t& line, const ceiling_e ceilingType) noexcept {
         P_AddThinker(ceiling.thinker);
         sector.specialdata = &ceiling;
 
-        ceiling.thinker.function = (think_t) &T_MoveCeiling;
+        ceiling.thinker.function = &thinkerFn<&T_MoveCeiling>;
         ceiling.sector = &sector;
         ceiling.crush = false;
 
@@ -368,7 +368,7 @@ bool EV_DoCustomCeiling(sector_t& sector, const CustomCeilingDef& ceilDef) noexc
     ceiling = {};
     P_AddThinker(ceiling.thinker);
     sector.specialdata = &ceiling;
-    ceiling.thinker.function = (think_t) &T_MoveCeiling;
+    ceiling.thinker.function = &thinkerFn<&T_MoveCeiling>;
 
     // Init all other crusher fields
     ceiling.type = customCeiling;
@@ -473,7 +473,7 @@ static bool P_ActivateMatchingInStasisCeilings(const CeilFilterT& ceilFilter) no
 
         if (pCeiling && (pCeiling->direction == 0) && ceilFilter(*pCeiling)) {  // Direction 0 = in stasis
             pCeiling->direction = pCeiling->olddirection;
-            pCeiling->thinker.function = (think_t) &T_MoveCeiling;
+            pCeiling->thinker.function = &thinkerFn<&T_MoveCeiling>;
             bUnpausedACrusher = true;
         }
     }

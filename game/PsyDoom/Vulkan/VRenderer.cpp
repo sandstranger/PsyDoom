@@ -38,6 +38,7 @@
     #include "PsyDoom/Gles/GRenderer.h"
 #endif
 
+#include <atomic>
 #include <regex>
 #include <SDL_log.h>
 #include <SDL_vulkan.h>
@@ -67,9 +68,11 @@ static bool gbCanPsxFbUse16BitColor;
 static bool gbCanVulkanFbUse16BitColor;
 
 #ifdef ANDROID
-    static bool paused = false;
-    static bool destroySwapChainOnApplicationPause = false;
-    static bool needToRecreaseVulkanSurfaces = false;
+    // Atomic: set by destroyVulkanSwapChain()/recreateVulkanSwapChain(), which run on the java side's thread (SDL calls the
+    // lifecycle event watch there), and read on the game's: plain bools were a data race, the game free to never see a change.
+    static std::atomic<bool> paused(false);
+    static std::atomic<bool> destroySwapChainOnApplicationPause(false);
+    static std::atomic<bool> needToRecreaseVulkanSurfaces(false);
 #endif
 
     // Render paths used
@@ -460,8 +463,7 @@ void destroyVulkanSwapChain() {
 __attribute__((used)) __attribute__((visibility("default")))
 void recreateVulkanSwapChain() {
     if (destroySwapChainOnApplicationPause) {
-        needToRecreaseVulkanSurfaces = paused;
-        paused = false;
+        needToRecreaseVulkanSurfaces = paused.exchange(false);
     }
 }
 #endif

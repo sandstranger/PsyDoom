@@ -242,7 +242,7 @@ void SHA1::processBuffer()
   if (paddedLength < BlockSize)
     addLength = m_buffer + paddedLength;
   else
-    addLength = extra + paddedLength - BlockSize;
+    addLength = extra + (paddedLength - BlockSize);  // PsyDoom: (extra + paddedLength) pointed past the array, undefined
 
   // must be big endian
   *addLength++ = (unsigned char)((msgBits >> 56) & 0xFF);

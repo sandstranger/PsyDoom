@@ -263,7 +263,7 @@ bool EV_DoPlat(line_t& line, const plattype_e platType, const int32_t moveAmount
 
         plat.type = platType;
         plat.sector = &sector;
-        plat.thinker.function = (think_t) &T_PlatRaise;
+        plat.thinker.function = &thinkerFn<&T_PlatRaise>;
         plat.crush = false;
         plat.tag = line.tag;
 
@@ -340,7 +340,7 @@ bool EV_DoCustomPlat(sector_t& sector, const CustomPlatDef platDef) noexcept {
     plat = {};
     P_AddThinker(plat.thinker);
     sector.specialdata = &plat;
-    plat.thinker.function = (think_t) &T_PlatRaise;
+    plat.thinker.function = &thinkerFn<&T_PlatRaise>;
 
     // Init all other platform fields
     plat.sector = &sector;
@@ -408,7 +408,7 @@ static bool P_ActivateMatchingInStasisPlats(const PlatFilterT& platFilter) noexc
 
         if (pPlat && (pPlat->status == in_stasis) && platFilter(*pPlat)) {
             pPlat->status = pPlat->oldstatus;
-            pPlat->thinker.function = (think_t) &T_PlatRaise;
+            pPlat->thinker.function = &thinkerFn<&T_PlatRaise>;
             bUnpausedAPlat = true;
         }
     }

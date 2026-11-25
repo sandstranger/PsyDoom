@@ -703,7 +703,7 @@ bool wasLevelCompleted() noexcept {
     // We have to go through all the thinkers and find a scheduled delayed 'exit' action.
     // That indicates level exit to the intermission screen is just about to take place.
     for (thinker_t* pThinker = gThinkerCap.next; pThinker != &gThinkerCap; pThinker = pThinker->next) {
-        if ((void*) pThinker->function == (void*) &T_DelayedAction) {
+        if (pThinker->function == &thinkerFn<&T_DelayedAction>) {
             delayaction_t& delayedAction = reinterpret_cast<delayaction_t&>(*pThinker);
 
             if (delayedAction.actionfunc == G_CompleteLevel)

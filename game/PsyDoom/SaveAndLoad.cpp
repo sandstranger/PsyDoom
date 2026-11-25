@@ -225,12 +225,12 @@ static void clearTempLuts() noexcept {
 // Gathers thinkers of a specified type and think function, saving them in the given list
 //------------------------------------------------------------------------------------------------------------------------------------------
 template <class ThinkerT>
-static void gatherThinkersOfType(void (* const pThinkerFn)(ThinkerT& thinker), std::vector<ThinkerT*>& outputList, const uint32_t reserveAmt) noexcept {
+static void gatherThinkersOfType(const think_t pThinkerFn, std::vector<ThinkerT*>& outputList, const uint32_t reserveAmt) noexcept {
     outputList.clear();
     outputList.reserve(reserveAmt);
 
     for (thinker_t* pThinker = gThinkerCap.next; pThinker != &gThinkerCap; pThinker = pThinker->next) {
-        if ((void*) pThinker->function == (void*) pThinkerFn) {
+        if (pThinker->function == pThinkerFn) {
             outputList.push_back(reinterpret_cast<ThinkerT*>(pThinker));
         }
     }
@@ -245,7 +245,7 @@ static void gatherDelayedActionsOfType(const delayed_actionfn_t pActionFn, std::
     outputList.reserve(reserveAmt);
 
     for (thinker_t* pThinker = gThinkerCap.next; pThinker != &gThinkerCap; pThinker = pThinker->next) {
-        if ((void*) pThinker->function == (void*) &T_DelayedAction) {
+        if (pThinker->function == &thinkerFn<&T_DelayedAction>) {
             delayaction_t& delayedAction = reinterpret_cast<delayaction_t&>(*pThinker);
 
             if (delayedAction.actionfunc == pActionFn) {
@@ -517,15 +517,15 @@ static void associateThinkersWithSectors(const std::vector<ThinkerT*>& thinkers)
 bool save(OutputStream& out) noexcept {
     // Build required LUTs
     buildMobjLuts(8192);
-    gatherThinkersOfType(T_VerticalDoor, gVlDoors, 128);
-    gatherThinkersOfType(T_CustomDoor, gVlCustomDoors, 128);
-    gatherThinkersOfType(T_MoveFloor, gFloorMovers, 512);
+    gatherThinkersOfType(&thinkerFn<&T_VerticalDoor>, gVlDoors, 128);
+    gatherThinkersOfType(&thinkerFn<&T_CustomDoor>, gVlCustomDoors, 128);
+    gatherThinkersOfType(&thinkerFn<&T_MoveFloor>, gFloorMovers, 512);
     gatherActiveCeilings(gCeilings);
     gatherActivePlats(gPlats);
-    gatherThinkersOfType(T_FireFlicker, gFireFlickers, 512);
-    gatherThinkersOfType(T_LightFlash, gLightFlashes, 512);
-    gatherThinkersOfType(T_StrobeFlash, gStrobes, 512);
-    gatherThinkersOfType(T_Glow, gGlows, 512);
+    gatherThinkersOfType(&thinkerFn<&T_FireFlicker>, gFireFlickers, 512);
+    gatherThinkersOfType(&thinkerFn<&T_LightFlash>, gLightFlashes, 512);
+    gatherThinkersOfType(&thinkerFn<&T_StrobeFlash>, gStrobes, 512);
+    gatherThinkersOfType(&thinkerFn<&T_Glow>, gGlows, 512);
     gatherDelayedActionsOfType(G_CompleteLevel, gDelayedExits, 0);      // Don't expect to ever save this in practice...
     gatherActiveButtons(gActiveButtons, 32);
 

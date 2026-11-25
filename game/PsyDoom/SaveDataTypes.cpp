@@ -729,7 +729,7 @@ void SavedVLDoorT::serializeFrom(const vldoor_t& door) noexcept {
 }
 
 void SavedVLDoorT::deserializeTo(vldoor_t& door) const noexcept {
-    door.thinker.function = (think_t) &T_VerticalDoor;
+    door.thinker.function = &thinkerFn<&T_VerticalDoor>;
     door.type = type;
     door.sector = &gpSectors[sectorIdx];
     door.topheight = topheight;
@@ -774,7 +774,7 @@ void SavedVLCustomdoorT::serializeFrom(const vlcustomdoor_t& door) noexcept {
 }
 
 void SavedVLCustomdoorT::deserializeTo(vlcustomdoor_t& door) const noexcept {
-    door.thinker.function = (think_t) &T_CustomDoor;
+    door.thinker.function = &thinkerFn<&T_CustomDoor>;
     door.sector = &gpSectors[sectorIdx];
     door.def = def;
     door.direction = direction;
@@ -824,7 +824,7 @@ void SavedFloorMoveT::serializeFrom(const floormove_t& floor) noexcept {
 }
 
 void SavedFloorMoveT::deserializeTo(floormove_t& floor) const noexcept {
-    floor.thinker.function = (think_t) &T_MoveFloor;
+    floor.thinker.function = &thinkerFn<&T_MoveFloor>;
     floor.type = type;
     floor.crush = crush;
     floor.bDoFinishScript = bDoFinishScript;
@@ -893,7 +893,7 @@ void SavedCeilingT::serializeFrom(const ceiling_t& ceil) noexcept {
 }
 
 void SavedCeilingT::deserializeTo(ceiling_t& ceil) const noexcept {
-    ceil.thinker.function = (think_t) &T_MoveCeiling;
+    ceil.thinker.function = &thinkerFn<&T_MoveCeiling>;
     ceil.type = type;
     ceil.sector = &gpSectors[sectorIdx];
     ceil.bottomheight = bottomheight;
@@ -967,7 +967,7 @@ void SavedPlatT::serializeFrom(const plat_t& plat) noexcept {
 }
 
 void SavedPlatT::deserializeTo(plat_t& plat) const noexcept {
-    plat.thinker.function = (think_t) &T_PlatRaise;
+    plat.thinker.function = &thinkerFn<&T_PlatRaise>;
     plat.sector = &gpSectors[sectorIdx];
     plat.speed = speed;
     plat.low = low;
@@ -1011,7 +1011,7 @@ void SavedFireFlickerT::serializeFrom(const fireflicker_t& light) noexcept {
 }
 
 void SavedFireFlickerT::deserializeTo(fireflicker_t& light) const noexcept {
-    light.thinker.function = (think_t) &T_FireFlicker;
+    light.thinker.function = &thinkerFn<&T_FireFlicker>;
     light.sector = &gpSectors[sectorIdx];
     light.count = count;
     light.maxlight = maxlight;
@@ -1044,7 +1044,7 @@ void SavedLightFlashT::serializeFrom(const lightflash_t& light) noexcept {
 }
 
 void SavedLightFlashT::deserializeTo(lightflash_t& light) const noexcept {
-    light.thinker.function = (think_t) &T_LightFlash;
+    light.thinker.function = &thinkerFn<&T_LightFlash>;
     light.sector = &gpSectors[sectorIdx];
     light.count = count;
     light.maxlight = maxlight;
@@ -1079,7 +1079,7 @@ void SavedStrobeT::serializeFrom(const strobe_t& light) noexcept {
 }
 
 void SavedStrobeT::deserializeTo(strobe_t& light) const noexcept {
-    light.thinker.function = (think_t) &T_StrobeFlash;
+    light.thinker.function = &thinkerFn<&T_StrobeFlash>;
     light.sector = &gpSectors[sectorIdx];
     light.count = count;
     light.minlight = minlight;
@@ -1110,7 +1110,7 @@ void SavedGlowT::serializeFrom(const glow_t& light) noexcept {
 }
 
 void SavedGlowT::deserializeTo(glow_t& light) const noexcept {
-    light.thinker.function = (think_t) &T_Glow;
+    light.thinker.function = &thinkerFn<&T_Glow>;
     light.sector = &gpSectors[sectorIdx];
     light.minlight = minlight;
     light.maxlight = maxlight;
@@ -1129,7 +1129,7 @@ void SavedDelayedExitT::serializeFrom(const delayaction_t& action) noexcept {
 }
 
 void SavedDelayedExitT::deserializeTo(delayaction_t& action) const noexcept {
-    action.thinker.function = (think_t) &T_DelayedAction;
+    action.thinker.function = &thinkerFn<&T_DelayedAction>;
     action.ticsleft = ticsleft;
     action.actionfunc = &G_CompleteLevel;
 }

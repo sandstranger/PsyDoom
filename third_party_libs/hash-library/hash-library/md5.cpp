@@ -6,6 +6,8 @@
 
 #include "md5.h"
 
+#include <cstring>  // (memcpy: it came in through other headers on some platforms only)
+
 // PsyDoom: disabling this as it is causing build errors on MacOS and doesn't seem needed?
 #if 0
     #ifndef _MSC_VER
@@ -303,7 +305,7 @@ void MD5::processBuffer()
   if (paddedLength < BlockSize)
     addLength = m_buffer + paddedLength;
   else
-    addLength = extra + paddedLength - BlockSize;
+    addLength = extra + (paddedLength - BlockSize);  // PsyDoom: (extra + paddedLength) pointed past the array, undefined
 
   // must be little endian
   *addLength++ = msgBits & 0xFF; msgBits >>= 8;

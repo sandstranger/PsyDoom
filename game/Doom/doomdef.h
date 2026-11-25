@@ -162,6 +162,20 @@ struct thinker_t {
     think_t     function;   // Thinker 'think' function which is called at regular intervals to run thinker update logic
 };
 
+// PsyDoom: a thinker function as the thinker list calls it.
+// The thinker functions take their own struct ('ceiling_t&' etc.), which begins with a 'thinker_t', and were stored as a 'think_t'
+// with a cast: calling a function through a pointer to a different function type is undefined behavior. The list now holds
+// 'thinkerFn<&T_MoveCeiling>' and the like instead, which has the right type and calls the function with its struct
+// (the struct and its first member, the 'thinker_t', are at the same address: standard layout).
+template <class F> struct ThinkerFnArg;
+template <class T> struct ThinkerFnArg<void (*)(T&) noexcept> { using type = T; };
+
+template <auto ThinkFn>
+void thinkerFn(thinker_t& thinker) noexcept {
+    using ThinkerT = typename ThinkerFnArg<decltype(ThinkFn)>::type;
+    ThinkFn(reinterpret_cast<ThinkerT&>(thinker));
+}
+
 // Flags for 'mobj_t'
 static constexpr uint32_t MF_SPECIAL            = 0x1;          // Thing is an item which can be picked up
 static constexpr uint32_t MF_SOLID              = 0x2;          // Thing is collidable and blocks movement

@@ -37,6 +37,10 @@
 #include <chrono>
 
 // The available menu items
+// PsyDoom: in an anonymous namespace - other menus have their own, different 'MenuItem' types, and one name for
+// several types across the program is an ODR violation (link time optimization merges them by name).
+namespace {
+
 enum MenuItem : int32_t {
     menu_slot1,
     menu_slot2,
@@ -46,6 +50,8 @@ enum MenuItem : int32_t {
     menu_back,
     num_menu_items
 };
+
+}  // namespace
 
 // Represents a save slot
 struct SaveFileInfo {
