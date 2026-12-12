@@ -1,6 +1,6 @@
 //------------------------------------------------------------------------------------------------------------------------------------------
 // The OpenGL ES renderer, core module: frame lifecycle, render paths, framebuffers, PSX VRAM and the replay of what 'VDrawing'
-// recorded for the frame, for both the OpenGL ES 3.0 and 2.0 paths. Written for tile based GPUs, see the header for the details.
+// recorded for the frame, for both the OpenGL ES 3.2 and 2.0 paths. Written for tile based GPUs, see the header for the details.
 //------------------------------------------------------------------------------------------------------------------------------------------
 #include "GRenderer.h"
 
@@ -59,7 +59,7 @@ enum class MsaaMode : uint8_t {
     RenderToTextureExt,     // EXT_multisampled_render_to_texture (OpenGL ES 2.0 and 3.0): samples only in tile memory, resolved as the tiles
                             // are written out. ANGLE (Vulkan) has it too: a transient multisampled image resolved by the render pass itself.
     RenderToTextureImg,     // IMG_multisampled_render_to_texture: the same (PowerVR)
-    Renderbuffer,           // OpenGL ES 3.0: multisampled renderbuffer resolved by glBlitFramebuffer, then invalidated
+    Renderbuffer,           // OpenGL ES 3.2: multisampled renderbuffer resolved by glBlitFramebuffer, then invalidated
     RenderbufferAngle,      // ANGLE_framebuffer_multisample + ANGLE_framebuffer_blit: the same with ANGLE's extensions (OpenGL ES 2.0)
     RenderbufferNv,         // NV_framebuffer_multisample + NV_framebuffer_blit: the same with NVIDIA's extensions (Tegra, OpenGL ES 2.0)
     RenderbufferApple       // APPLE_framebuffer_multisample: the same, resolved with glResolveMultisampleFramebufferAPPLE
@@ -69,7 +69,7 @@ static constexpr bool isRenderbufferMsaa(const MsaaMode msaaMode) noexcept {
     return (msaaMode >= MsaaMode::Renderbuffer);
 }
 
-// A texture format. OpenGL ES 3.0 makes textures with 'glTexStorage2D' (sized internal format), OpenGL ES 2.0 with 'glTexImage2D',
+// A texture format. OpenGL ES 3.2 makes textures with 'glTexStorage2D' (sized internal format), OpenGL ES 2.0 with 'glTexImage2D',
 // where the internal format is unsized (the same as 'format') and the format and type decide the storage.
 struct TexFormat {
     GLenum  internalFormat;
@@ -95,7 +95,7 @@ struct PipelineState {
     bool        bPerSampleShading;      // Sample rate shading when MSAA is on (as with Vulkan: the 3D world, but not the UI or sky)
 };
 
-// Uniform block of the draw programs, std140 layout ('VShaderUniforms_Draw' + padding to the block size). OpenGL ES 3.0 only.
+// Uniform block of the draw programs, std140 layout ('VShaderUniforms_Draw' + padding to the block size). OpenGL ES 3.2 only.
 struct DrawUniformBlock {
     float   mvpMatrix[16];
     float   ndcToPsxScale[2];
@@ -110,11 +110,11 @@ static_assert(sizeof(Matrix4f) == sizeof(float) * 16);
 // One slot of the ring of per frame streaming buffers
 struct StreamSlot {
     GLuint      vbo;
-    GLuint      ubo;        // OpenGL ES 3.0 only
-    GLuint      vao;        // OpenGL ES 3.0 only
+    GLuint      ubo;        // OpenGL ES 3.2 only
+    GLuint      vao;        // OpenGL ES 3.2 only
     GLsizeiptr  vboSize;
     GLsizeiptr  uboSize;
-    GLsync      fence;      // OpenGL ES 3.0 only: signalled once the GPU is done with the frame that used the slot
+    GLsync      fence;      // OpenGL ES 3.2 only: signalled once the GPU is done with the frame that used the slot
 };
 
 // A pending update to an area of PSX VRAM
@@ -139,9 +139,9 @@ struct StateCache {
 // What the device and the API path can do
 struct Caps {
     bool    bAngle;                 // The driver is ANGLE (OpenGL ES on top of Vulkan, Direct3D etc.)
-    bool    bUnpackSubimage;        // GL_UNPACK_ROW_LENGTH and the skips: OpenGL ES 3.0 or EXT_unpack_subimage
+    bool    bUnpackSubimage;        // GL_UNPACK_ROW_LENGTH and the skips: OpenGL ES 3.2 or EXT_unpack_subimage
     bool    bDiscardFramebuffer;    // OpenGL ES 2.0: EXT_discard_framebuffer (OpenGL ES 3.0 has glInvalidateFramebuffer)
-    bool    bHighpFragment;         // 'highp' floats in fragment shaders (always with OpenGL ES 3.0)
+    bool    bHighpFragment;         // 'highp' floats in fragment shaders (always with OpenGL ES 3.2)
 };
 
 //------------------------------------------------------------------------------------------------------------------------------------------
@@ -165,13 +165,13 @@ static GLint        gMaxTextureSize;
 static GLint        gUboOffsetAlignment;
 static MsaaMode     gMsaaMode;
 static GLsizei      gNumSamples;            // Samples of the main render path, '1' without MSAA
-static bool         gbPerSampleShading;     // Sample rate shading for the 3D world when MSAA is on (OpenGL ES 3.0: OES_sample_shading)
+static bool         gbPerSampleShading;     // Sample rate shading for the 3D world when MSAA is on (OpenGL ES 3.2 core)
 static TexFormat    gDrawColorFormat;       // Color format of the frames drawn: 16-bit like the PSX, or 32-bit
 static TexFormat    gVramFormat;            // Format of PSX VRAM, the staging textures and the PSX framebuffer: 16 bits per texel
 static TexFormat    gGammaLutFormat;        // Format of the gamma remap table: 8 bits per texel
 static TexFormat    gRgba8Format;           // RGBA8 textures (loading plaques, movies and logos)
 static bool         gbStagedVramUpdates;    // Whether PSX VRAM updates are copied in by the GPU
-static bool         gbInstancing;           // OpenGL ES 3.0: each primitive of the main render path is drawn as an instance ('VInstance_Draw')
+static bool         gbInstancing;           // OpenGL ES 3.2: each primitive of the main render path is drawn as an instance ('VInstance_Draw')
 static bool         gbBaseInstance;         // Instancing: draws start at their first instance with EXT_base_instance (else attributes move)
 
 // Size of the screen (window surface) in pixels
@@ -195,7 +195,7 @@ static uint32_t     gPsxFbTexIdx;
 
 // PSX VRAM, its pending updates and the staging textures used to copy them in
 static GLuint                   gVramTex;
-static GLuint                   gVramFbo;                   // OpenGL ES 3.0 only
+static GLuint                   gVramFbo;                   // OpenGL ES 3.2 only
 static GLuint                   gStagingTex[NUM_STAGING_TEX];
 static GLuint                   gStagingFbo[NUM_STAGING_TEX];
 static uint32_t                 gStagingIdx;
@@ -207,7 +207,7 @@ static std::vector<uint16_t>    gVramUploadRows;            // Without GL_UNPACK
 // Gamma adjustment remap table (256x1)
 static GLuint gGammaLutTex;
 
-// Samplers for the post programs (textures sampled with normalized coordinates). OpenGL ES 3.0 only: the filter is set on the
+// Samplers for the post programs (textures sampled with normalized coordinates). OpenGL ES 3.2 only: the filter is set on the
 // texture itself with OpenGL ES 2.0.
 static GLuint gSamplerNearest;
 static GLuint gSamplerLinear;
@@ -216,10 +216,10 @@ static GLuint gSamplerLinear;
 static StreamSlot   gStreamSlots[NUM_STREAM_SLOTS];
 static uint32_t     gStreamSlotIdx;
 static GLuint       gQuadVbo;
-static GLuint       gQuadVao;               // OpenGL ES 3.0 only
+static GLuint       gQuadVao;               // OpenGL ES 3.2 only
 static GLuint       gNumEnabledAttribs;     // OpenGL ES 2.0 only (no VAOs): how many vertex attributes are enabled (from 0)
 
-// Uniform data for the current frame, as uploaded (OpenGL ES 3.0)
+// Uniform data for the current frame, as uploaded (OpenGL ES 3.2)
 static std::vector<std::byte> gUniformUploadBuffer;
 
 // OpenGL ES 2.0 (no uniform blocks): the draw uniforms in effect and which of them each draw program has.
@@ -309,10 +309,10 @@ static void setCullFace(const bool bCullFace) noexcept {
 static void setSampleShading(const bool bSampleShading) noexcept {
     if (gStateCache.bSampleShading != (int8_t) bSampleShading) {
         if (bSampleShading) {
-            glEnable(GL_SAMPLE_SHADING_OES);
-            glMinSampleShadingOES(1.0f);
+            glEnable(GL_SAMPLE_SHADING);
+            glMinSampleShading(1.0f);
         } else {
-            glDisable(GL_SAMPLE_SHADING_OES);
+            glDisable(GL_SAMPLE_SHADING);
         }
 
         gStateCache.bSampleShading = bSampleShading;
@@ -343,7 +343,7 @@ static void setNumEnabledVertexAttribs(const GLuint numAttribs) noexcept {
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------
-// Waits until the GPU has signalled a fence and deletes it (OpenGL ES 3.0)
+// Waits until the GPU has signalled a fence and deletes it (OpenGL ES 3.2)
 //------------------------------------------------------------------------------------------------------------------------------------------
 static void waitForAndDeleteFence(GLsync& fence) noexcept {
     if (!fence)
@@ -570,7 +570,7 @@ static bool canDrawWith(const TexFormat& colorFormat, const MsaaMode msaaMode, c
     return bOk;
 }
 
-// OpenGL ES 3.0: the most samples a format supports for a multisampled renderbuffer
+// OpenGL ES 3.2: the most samples a format supports for a multisampled renderbuffer
 static GLsizei getMaxRenderbufferSamples(const GLenum format) noexcept {
     GLint numSampleCounts = 0;
     glGetInternalformativ(GL_RENDERBUFFER, format, GL_NUM_SAMPLE_COUNTS, 1, &numSampleCounts);
@@ -598,7 +598,7 @@ static GLsizei getMaxSamples(const MsaaMode msaaMode, const TexFormat& colorForm
 }
 
 // The ways MSAA can be done on this driver, best first: everything is checked through the extensions (OpenGL ES 2.0 has no MSAA of its
-// own, ANGLE has its own extensions for it), plus the multisampled renderbuffers of OpenGL ES 3.0.
+// own, ANGLE has its own extensions for it), plus the multisampled renderbuffers of OpenGL ES 3.2.
 static std::vector<MsaaMode> getMsaaModeCandidates() noexcept {
     std::vector<MsaaMode> modes;
 
@@ -703,7 +703,7 @@ static void decideDrawFormatAndMsaa() noexcept {
     FatalErrors::raise("GLES renderer: no color format can be drawn to!");
 }
 
-// Decides the formats of PSX VRAM etc.: R16UI with OpenGL ES 3.0. OpenGL ES 2.0 has no integer textures: 2 bytes per texel, RG8 if
+// Decides the formats of PSX VRAM etc.: R16UI with OpenGL ES 3.2. OpenGL ES 2.0 has no integer textures: 2 bytes per texel, RG8 if
 // there is EXT_texture_rg (renderable, so VRAM updates can be copied in by the GPU), otherwise luminance alpha.
 static void decideTextureFormats() noexcept {
     if (isGles3()) {
@@ -731,7 +731,7 @@ static void decideTextureFormats() noexcept {
     }
 }
 
-// Tells if fragment shaders have 'highp' floats (always with OpenGL ES 3.0)
+// Tells if fragment shaders have 'highp' floats (always with OpenGL ES 3.2)
 static bool hasHighpFragmentFloats() noexcept {
     if (isGles3())
         return true;
@@ -777,22 +777,22 @@ static bool determineCaps() noexcept {
 
     // Sample rate shading as with Vulkan: the textures antialiased too, unless only the edges are wanted ('AntiAliasingEdgesOnly').
     // MSAA itself is nearly free on tile based GPUs, sample rate shading multiplies the fragment shading work by the sample count.
-    // OES_sample_shading needs OpenGL ES 3.0.
+    // Sample shading is OpenGL ES 3.2 core.
     gbPerSampleShading = (
         isGles3() &&
         (gNumSamples > 1) &&
         (!Config::gbAAEdgesOnly) &&
-        GLAD_GL_OES_sample_shading &&
-        (glMinSampleShadingOES != nullptr)
+        (glMinSampleShading != nullptr)
     );
 
-    // Instancing: core in OpenGL ES 3.0 (the OpenGL ES 2.0 path draws vertices), used only if the config asks for it (off by default).
-    // Draws start at their first instance with EXT_base_instance, otherwise the instance attributes are moved to it for each draw.
+    // Instancing (the OpenGL ES 2.0 path draws vertices), used only if the config asks for it. The instance attributes read binding
+    // point 'DRAW_BINDING' with divisor 1 (vertex attrib binding, OpenGL ES 3.2): draws start at their first instance with
+    // EXT_base_instance, otherwise the binding point's buffer offset is moved to it (one glBindVertexBuffer).
     gbInstancing = (
         isGles3() &&
         Config::gbGlesInstancing &&
         (glDrawArraysInstanced != nullptr) &&
-        (glVertexAttribDivisor != nullptr)
+        (glVertexBindingDivisor != nullptr)
     );
 
     gbBaseInstance = (gbInstancing && GLAD_GL_EXT_base_instance && (glDrawArraysInstancedBaseInstanceEXT != nullptr));
@@ -805,7 +805,7 @@ static bool determineCaps() noexcept {
         pVendor,
         pRenderer,
         pVersion,
-        (isGles3()) ? "3.0" : "2.0",
+        (isGles3()) ? "3.2" : "2.0",
         (gCaps.bAngle) ? " (ANGLE)" : "",
         (b16BitColor) ? "16-bit" : "32-bit",
         (int) gNumSamples,
@@ -947,14 +947,15 @@ static void uploadVramRectDirect(const GLuint texture, const GLint dstX, const G
     }
 }
 
-// Copies an area of a staging texture into VRAM on the GPU (the staging texture's framebuffer is bound for reading)
+// Copies an area of a staging texture into VRAM on the GPU.
+// OpenGL ES 3.2: texture to texture (glCopyImageSubData, the same R16UI format): no framebuffer, so no render pass on VRAM for it.
+// OpenGL ES 2.0: the staging texture's framebuffer is bound for reading.
 static void copyStagingToVram(const VramBlit& blit) noexcept {
     if (isGles3()) {
-        glBlitFramebuffer(
-            blit.srcX, blit.srcY, blit.srcX + blit.w, blit.srcY + blit.h,
-            blit.dstX, blit.dstY, blit.dstX + blit.w, blit.dstY + blit.h,
-            GL_COLOR_BUFFER_BIT,
-            GL_NEAREST
+        glCopyImageSubData(
+            gStagingTex[gStagingIdx], GL_TEXTURE_2D, 0, blit.srcX, blit.srcY, 0,
+            gVramTex, GL_TEXTURE_2D, 0, blit.dstX, blit.dstY, 0,
+            blit.w, blit.h, 1
         );
     } else {
         // OpenGL ES 2.0: no blits, but a copy from the framebuffer bound into a texture
@@ -962,11 +963,10 @@ static void copyStagingToVram(const VramBlit& blit) noexcept {
     }
 }
 
-// Binds a staging texture's framebuffer for reading and VRAM as where copies go
+// OpenGL ES 2.0: binds a staging texture's framebuffer for reading and VRAM as where copies go (OpenGL ES 3.2 copies textures directly)
 static void bindStagingForCopy(const uint32_t stagingIdx) noexcept {
     if (isGles3()) {
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, gStagingFbo[stagingIdx]);
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, gVramFbo);
+        return;
     } else {
         glBindFramebuffer(GL_FRAMEBUFFER, gStagingFbo[stagingIdx]);
         bindTextureForUpload(gVramTex);
@@ -974,7 +974,7 @@ static void bindStagingForCopy(const uint32_t stagingIdx) noexcept {
 }
 
 // Sets up the staging textures (VRAM must exist): returns 'false' if VRAM updates can't be copied in by the GPU.
-//  - OpenGL ES 3.0: VRAM (R16UI) is a color attachment, copies are blits.
+//  - OpenGL ES 3.2: VRAM (R16UI) is a color attachment, copies are blits.
 //  - OpenGL ES 2.0: copies are 'glCopyTexSubImage2D' from the staging texture's framebuffer, so the format must be renderable (RG8).
 static bool initStagingTextures() noexcept {
     if (isGles3()) {
@@ -1172,24 +1172,49 @@ static void setDrawVertexAttribPointers() noexcept {
     }
 }
 
-// Instancing (OpenGL ES 3.0): points the instance attributes at the bound buffer, starting at the given instance. The 'VInstance_Draw'
-// layout: positions and texture coordinates as one vec4 per component (a value per corner), the corner colors as one uint per corner,
-// the texture window as 4 ushorts and the CLUT position and semi-transparency multiply as 2 uints.
-static void setDrawInstanceAttribPointers(const uint32_t firstInstance) noexcept {
-    constexpr GLsizei STRIDE = (GLsizei) sizeof(VInstance_Draw);
+// OpenGL ES 3.2: the vertex attributes of the draw programs in a VAO, by vertex attrib binding. Every attribute reads binding point
+// 'DRAW_BINDING', where the slot's buffer is bound: the formats are set once, a draw that starts elsewhere only moves the binding point.
+static constexpr GLuint DRAW_BINDING = 0;
+
+// The 'VVertex_Draw' layout (see 'DECLARE_VS_INPUTS_VVERTEX_DRAW' in the Vulkan shaders)
+static void setDrawVertexAttribFormats() noexcept {
+    static_assert(sizeof(VVertex_Draw) == 40);
+
+    glVertexAttribFormat(GShaders::ATTRIB_POS, 3, GL_FLOAT, GL_FALSE, (GLuint) offsetof(VVertex_Draw, x));
+    glVertexAttribFormat(GShaders::ATTRIB_UV, 2, GL_FLOAT, GL_FALSE, (GLuint) offsetof(VVertex_Draw, u));
+    glVertexAttribIFormat(GShaders::ATTRIB_COLOR_LIGHTDIM, 4, GL_UNSIGNED_BYTE, (GLuint) offsetof(VVertex_Draw, r));
+    glVertexAttribIFormat(GShaders::ATTRIB_TEXWIN_POS, 2, GL_UNSIGNED_SHORT, (GLuint) offsetof(VVertex_Draw, texWinX));
+    glVertexAttribIFormat(GShaders::ATTRIB_TEXWIN_SIZE, 2, GL_UNSIGNED_SHORT, (GLuint) offsetof(VVertex_Draw, texWinW));
+    glVertexAttribIFormat(GShaders::ATTRIB_CLUT_POS, 2, GL_UNSIGNED_SHORT, (GLuint) offsetof(VVertex_Draw, clutX));
+    glVertexAttribIFormat(GShaders::ATTRIB_STMUL, 4, GL_UNSIGNED_BYTE, (GLuint) offsetof(VVertex_Draw, stmulR));
+
+    for (GLuint attrib = 0; attrib < GShaders::NUM_DRAW_ATTRIBS; ++attrib) {
+        glVertexAttribBinding(attrib, DRAW_BINDING);
+        glEnableVertexAttribArray(attrib);
+    }
+}
+
+// Instancing: the 'VInstance_Draw' layout, read once per instance (divisor 1 on the binding point): positions and texture coordinates
+// as one vec4 per component (a value per corner), the corner colors as one uint per corner, the texture window as 4 ushorts and the
+// CLUT position and semi-transparency multiply as 2 uints.
+static void setDrawInstanceAttribFormats() noexcept {
     static_assert(offsetof(VInstance_Draw, stmulR) == offsetof(VInstance_Draw, clutX) + 4);
 
-    const uintptr_t base = (uintptr_t) firstInstance * sizeof(VInstance_Draw);
-    const auto offset = [=](const size_t fieldOffset) noexcept { return (const void*)(base + fieldOffset); };
+    glVertexAttribFormat(GShaders::INST_ATTRIB_X, 4, GL_FLOAT, GL_FALSE, (GLuint) offsetof(VInstance_Draw, x));
+    glVertexAttribFormat(GShaders::INST_ATTRIB_Y, 4, GL_FLOAT, GL_FALSE, (GLuint) offsetof(VInstance_Draw, y));
+    glVertexAttribFormat(GShaders::INST_ATTRIB_Z, 4, GL_FLOAT, GL_FALSE, (GLuint) offsetof(VInstance_Draw, z));
+    glVertexAttribFormat(GShaders::INST_ATTRIB_U, 4, GL_FLOAT, GL_FALSE, (GLuint) offsetof(VInstance_Draw, u));
+    glVertexAttribFormat(GShaders::INST_ATTRIB_V, 4, GL_FLOAT, GL_FALSE, (GLuint) offsetof(VInstance_Draw, v));
+    glVertexAttribIFormat(GShaders::INST_ATTRIB_COLORS, 4, GL_UNSIGNED_INT, (GLuint) offsetof(VInstance_Draw, color));
+    glVertexAttribIFormat(GShaders::INST_ATTRIB_TEXWIN, 4, GL_UNSIGNED_SHORT, (GLuint) offsetof(VInstance_Draw, texWinX));
+    glVertexAttribIFormat(GShaders::INST_ATTRIB_CLUT_STMUL, 2, GL_UNSIGNED_INT, (GLuint) offsetof(VInstance_Draw, clutX));
 
-    glVertexAttribPointer(GShaders::INST_ATTRIB_X, 4, GL_FLOAT, GL_FALSE, STRIDE, offset(offsetof(VInstance_Draw, x)));
-    glVertexAttribPointer(GShaders::INST_ATTRIB_Y, 4, GL_FLOAT, GL_FALSE, STRIDE, offset(offsetof(VInstance_Draw, y)));
-    glVertexAttribPointer(GShaders::INST_ATTRIB_Z, 4, GL_FLOAT, GL_FALSE, STRIDE, offset(offsetof(VInstance_Draw, z)));
-    glVertexAttribPointer(GShaders::INST_ATTRIB_U, 4, GL_FLOAT, GL_FALSE, STRIDE, offset(offsetof(VInstance_Draw, u)));
-    glVertexAttribPointer(GShaders::INST_ATTRIB_V, 4, GL_FLOAT, GL_FALSE, STRIDE, offset(offsetof(VInstance_Draw, v)));
-    glVertexAttribIPointer(GShaders::INST_ATTRIB_COLORS, 4, GL_UNSIGNED_INT, STRIDE, offset(offsetof(VInstance_Draw, color)));
-    glVertexAttribIPointer(GShaders::INST_ATTRIB_TEXWIN, 4, GL_UNSIGNED_SHORT, STRIDE, offset(offsetof(VInstance_Draw, texWinX)));
-    glVertexAttribIPointer(GShaders::INST_ATTRIB_CLUT_STMUL, 2, GL_UNSIGNED_INT, STRIDE, offset(offsetof(VInstance_Draw, clutX)));
+    for (GLuint attrib = 0; attrib < GShaders::NUM_INST_ATTRIBS; ++attrib) {
+        glVertexAttribBinding(attrib, DRAW_BINDING);
+        glEnableVertexAttribArray(attrib);
+    }
+
+    glVertexBindingDivisor(DRAW_BINDING, 1);
 }
 
 static void initStreamSlots() noexcept {
@@ -1200,25 +1225,18 @@ static void initStreamSlots() noexcept {
         slot.vboSize = 1024 * 1024;
         glBufferData(GL_ARRAY_BUFFER, slot.vboSize, nullptr, GL_STREAM_DRAW);
 
-        // OpenGL ES 3.0: a VAO per slot and the uniform buffer (OpenGL ES 2.0 sets the attributes and uniforms as it draws).
-        // With instancing the attributes advance once per instance.
+        // OpenGL ES 3.2: a VAO per slot (vertex attrib binding, the slot's buffer on 'DRAW_BINDING') and the uniform buffer (OpenGL ES
+        // 2.0 sets the attributes and uniforms as it draws). With instancing the attributes advance once per instance.
         if (isGles3()) {
             glGenVertexArrays(1, &slot.vao);
             glBindVertexArray(slot.vao);
 
             if (gbInstancing) {
-                for (GLuint attrib = 0; attrib < GShaders::NUM_INST_ATTRIBS; ++attrib) {
-                    glEnableVertexAttribArray(attrib);
-                    glVertexAttribDivisor(attrib, 1);
-                }
-
-                setDrawInstanceAttribPointers(0);
+                setDrawInstanceAttribFormats();
+                glBindVertexBuffer(DRAW_BINDING, slot.vbo, 0, (GLsizei) sizeof(VInstance_Draw));
             } else {
-                for (GLuint attrib = 0; attrib < GShaders::NUM_DRAW_ATTRIBS; ++attrib) {
-                    glEnableVertexAttribArray(attrib);
-                }
-
-                setDrawVertexAttribPointers();
+                setDrawVertexAttribFormats();
+                glBindVertexBuffer(DRAW_BINDING, slot.vbo, 0, (GLsizei) sizeof(VVertex_Draw));
             }
 
             glBindVertexArray(0);
@@ -1250,7 +1268,7 @@ static void destroyStreamSlots(const bool bContextLost) noexcept {
     gStreamSlotIdx = 0;
 }
 
-// OpenGL ES 3.0: uploads data to a buffer the GPU no longer uses (its fence was waited on), growing it if needed
+// OpenGL ES 3.2: uploads data to a buffer the GPU no longer uses (its fence was waited on), growing it if needed
 static void uploadToStreamBuffer(const GLenum target, const GLuint buffer, GLsizeiptr& bufferSize, const void* const pData, const GLsizeiptr size) noexcept {
     glBindBuffer(target, buffer);
 
@@ -1275,8 +1293,10 @@ static void initQuadVertices() noexcept {
     if (isGles3()) {
         glGenVertexArrays(1, &gQuadVao);
         glBindVertexArray(gQuadVao);
+        glVertexAttribFormat(GShaders::ATTRIB_CORNER, 2, GL_FLOAT, GL_FALSE, 0);
+        glVertexAttribBinding(GShaders::ATTRIB_CORNER, 0);
         glEnableVertexAttribArray(GShaders::ATTRIB_CORNER);
-        glVertexAttribPointer(GShaders::ATTRIB_CORNER, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+        glBindVertexBuffer(0, gQuadVbo, 0, (GLsizei)(2 * sizeof(float)));
         glBindVertexArray(0);
     }
 
@@ -1328,7 +1348,7 @@ static PipelineState getPipelineState(const VPipelineType_Main pipelineType) noe
     }
 }
 
-// OpenGL ES 3.0: packs the frame's uniforms for upload: the first block is zeroed (bound before any uniforms are set), the frame's ones
+// OpenGL ES 3.2: packs the frame's uniforms for upload: the first block is zeroed (bound before any uniforms are set), the frame's ones
 // follow it.
 static GLsizeiptr packFrameUniforms(const VDrawing::FrameDrawData& frameData, const GLsizeiptr blockStride) noexcept {
     const GLsizeiptr totalSize = blockStride * ((GLsizeiptr) frameData.numUniforms + 1);
@@ -1433,7 +1453,6 @@ static void drawMainFrame(const VDrawing::FrameDrawData& frameData, const uint32
     // Vertices and the uniforms in effect before any are set (zeroed)
     if (isGles3()) {
         glBindVertexArray(slot.vao);
-        glBindBuffer(GL_ARRAY_BUFFER, slot.vbo);    // Instancing without EXT_base_instance: the attributes are moved per draw
         glBindBufferRange(GL_UNIFORM_BUFFER, GShaders::DRAW_UNIFORMS_BINDING, slot.ubo, 0, (GLsizeiptr) sizeof(DrawUniformBlock));
     } else {
         glBindBuffer(GL_ARRAY_BUFFER, slot.vbo);
@@ -1488,7 +1507,13 @@ static void drawMainFrame(const VDrawing::FrameDrawData& frameData, const uint32
                     if (gbBaseInstance) {
                         glDrawArraysInstancedBaseInstanceEXT(mode, 0, vertsPerInstance, (GLsizei) cmd.arg1, cmd.arg2);
                     } else {
-                        setDrawInstanceAttribPointers(cmd.arg2);
+                        // Vertex attrib binding: the first instance is where the binding point starts (one call, the formats stay)
+                        glBindVertexBuffer(
+                            DRAW_BINDING,
+                            slot.vbo,
+                            (GLintptr) cmd.arg2 * (GLintptr) sizeof(VInstance_Draw),
+                            (GLsizei) sizeof(VInstance_Draw)
+                        );
                         glDrawArraysInstanced(mode, 0, vertsPerInstance, (GLsizei) cmd.arg1);
                     }
                 } else {
@@ -1526,7 +1551,7 @@ static void drawMainFrame(const VDrawing::FrameDrawData& frameData, const uint32
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
     }
 
-    // OpenGL ES 3.0: the GPU is done with this slot's buffers once it is past this point
+    // OpenGL ES 3.2: the GPU is done with this slot's buffers once it is past this point
     if (isGles3()) {
         slot.fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
     }
@@ -1597,7 +1622,7 @@ static void drawPostQuad(
         glUniform1f(programInfo.uLerp, lerp);
     }
 
-    // Note: integer textures (the PSX framebuffer with OpenGL ES 3.0) must not be filtered
+    // Note: integer textures (the PSX framebuffer with OpenGL ES 3.2) must not be filtered
     bindPostTexture(GShaders::TEX_UNIT_SRC, srcTex, bLinearFilter);
 
     if (srcTex2) {
@@ -1731,7 +1756,7 @@ static void initGlState() noexcept {
     }
 }
 
-// Tells if program binaries can be used: OpenGL ES 3.0, or OES_get_program_binary. Either way the driver must have a binary format.
+// Tells if program binaries can be used: OpenGL ES 3.2, or OES_get_program_binary. Either way the driver must have a binary format.
 static bool canUseProgramBinaries() noexcept {
     const bool bHasApi = (isGles3() || (GLAD_GL_OES_get_program_binary && glProgramBinaryOES && glGetProgramBinaryOES));
 
@@ -1776,7 +1801,7 @@ static void initGlResources() noexcept {
     ++gDrawUniformsSerial;  // New programs: none has the draw uniforms
     gpDrawUniforms = &gZeroDrawUniforms;
 
-    // Samplers for the post programs (OpenGL ES 3.0)
+    // Samplers for the post programs (OpenGL ES 3.2)
     if (isGles3()) {
         glGenSamplers(1, &gSamplerNearest);
         glSamplerParameteri(gSamplerNearest, GL_TEXTURE_MIN_FILTER, GL_NEAREST);

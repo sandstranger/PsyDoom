@@ -10,7 +10,7 @@
 //------------------------------------------------------------------------------------------------------------------------------------------
 // The shader programs of the GLES renderer: versions of the Vulkan renderer's shaders ('vulkan_shaders') for both of its paths:
 //
-//  - OpenGL ES 3.0: GLSL ES 3.00, PSX VRAM as an R16UI texture read with 'texelFetch' and integer operations, as with Vulkan.
+//  - OpenGL ES 3.2: GLSL ES 3.20, PSX VRAM as an R16UI texture read with 'texelFetch' and integer operations, as with Vulkan.
 //  - OpenGL ES 2.0: GLSL ES 1.00, which has no integer textures or operations: PSX VRAM is a 2 bytes per texel texture (RG8 or
 //    luminance alpha) and the 16-bit texels and CLUT indexes are decoded with float arithmetic, exact for these small integers.
 //    The draw programs need 'highp' floats in fragment shaders for that (VRAM coordinates go up to 8192).
@@ -68,13 +68,13 @@ struct GShaderOptions {
     bool    bUseProgramBinaries;    // Use the program binary cache (needs a driver with program binary formats)
     bool    bHighpFragment;         // OpenGL ES 2.0: 'highp' floats in fragment shaders (needed by the draw programs)
     bool    bMakeDrawPrograms;      // Make the draw programs (not if the main render path is not supported)
-    bool    bInstancing;            // OpenGL ES 3.0: the draw programs take one instance per primitive ('VInstance_Draw')
+    bool    bInstancing;            // OpenGL ES 3.2: the draw programs take one instance per primitive ('VInstance_Draw')
     char    vramHiChannel;          // OpenGL ES 2.0: the channel with the high byte of the VRAM texels ('g' for RG8, 'a' for luminance alpha)
 };
 
 BEGIN_NAMESPACE(GShaders)
 
-// The binding point of the uniform block of the draw programs (OpenGL ES 3.0: 'VShaderUniforms_Draw')
+// The binding point of the uniform block of the draw programs (OpenGL ES 3.2: 'VShaderUniforms_Draw')
 static constexpr GLuint DRAW_UNIFORMS_BINDING = 0;
 
 // Vertex attribute locations: draw programs ('VVertex_Draw') and post programs (quad corners)
@@ -88,7 +88,7 @@ static constexpr GLuint ATTRIB_STMUL            = 6;
 static constexpr GLuint NUM_DRAW_ATTRIBS        = 7;
 static constexpr GLuint ATTRIB_CORNER           = 0;
 
-// Vertex attribute locations of the draw programs with instancing (OpenGL ES 3.0): 'VInstance_Draw', one per instance
+// Vertex attribute locations of the draw programs with instancing (OpenGL ES 3.2): 'VInstance_Draw', one per instance
 static constexpr GLuint INST_ATTRIB_X           = 0;
 static constexpr GLuint INST_ATTRIB_Y           = 1;
 static constexpr GLuint INST_ATTRIB_Z           = 2;

@@ -36,21 +36,21 @@ VideoBackend_GLES::~VideoBackend_GLES() noexcept {
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------
-// Use the OpenGL ES 2.0 path of the renderer even if OpenGL ES 3.0 is available (set before the window is made)
+// Use the OpenGL ES 2.0 path of the renderer even if OpenGL ES 3.2 is available (set before the window is made)
 //------------------------------------------------------------------------------------------------------------------------------------------
 void VideoBackend_GLES::setForceGles2(const bool bForceGles2) noexcept {
     mbForceGles2 = bForceGles2;
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------
-// Sets up the OpenGL attributes for the window: an OpenGL ES 3.0 context (2.0 if forced), 32-bit color and no depth, stencil or
+// Sets up the OpenGL attributes for the window: an OpenGL ES 3.2 context (2.0 if forced), 32-bit color and no depth, stencil or
 // multisampling in the window surface. The renderer draws into its own framebuffers (MSAA is done there), the window surface is only
 // ever cleared and filled with the finished frame: no memory is wasted on attachments that are never used.
 //------------------------------------------------------------------------------------------------------------------------------------------
 void VideoBackend_GLES::prepareForWindowCreate() noexcept {
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, (mbForceGles2) ? 2 : 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, (mbForceGles2) ? 0 : 2);
     SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
@@ -70,20 +70,20 @@ uint32_t VideoBackend_GLES::getSdlWindowCreateFlags() noexcept {
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------
-// Makes an OpenGL ES context of the given major version for the window, makes it current and loads the GL functions.
+// Makes an OpenGL ES context of the given version for the window, makes it current and loads the GL functions.
 // Note: the driver can give a later version than asked for ('GLVersion' tells which).
 //------------------------------------------------------------------------------------------------------------------------------------------
-bool VideoBackend_GLES::createGlContext(const int majorVersion) noexcept {
+bool VideoBackend_GLES::createGlContext(const int majorVersion, const int minorVersion) noexcept {
     ASSERT(mpSdlWindow);
     ASSERT(!mGlContext);
 
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, majorVersion);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, minorVersion);
     mGlContext = SDL_GL_CreateContext(mpSdlWindow);
 
     if (!mGlContext) {
-        SDL_Log("PsyDoom GLES: can't create an OpenGL ES %d.0 context: %s", majorVersion, SDL_GetError());
+        SDL_Log("PsyDoom GLES: can't create an OpenGL ES %d.%d context: %s", majorVersion, minorVersion, SDL_GetError());
         return false;
     }
 
@@ -91,11 +91,11 @@ bool VideoBackend_GLES::createGlContext(const int majorVersion) noexcept {
         (SDL_GL_MakeCurrent(mpSdlWindow, mGlContext) == 0) &&
         installAngleBlobCache() &&
         gladLoadGLES2Loader((GLADloadproc) SDL_GL_GetProcAddress) &&
-        (GLVersion.major >= majorVersion)
+        (GLVersion.major * 10 + GLVersion.minor >= majorVersion * 10 + minorVersion)
     );
 
     if (!bContextOk) {
-        SDL_Log("PsyDoom GLES: OpenGL ES %d.0 is not available", majorVersion);
+        SDL_Log("PsyDoom GLES: OpenGL ES %d.%d is not available", majorVersion, minorVersion);
         destroyGlContext();
         return false;
     }
@@ -125,7 +125,7 @@ void VideoBackend_GLES::destroyGlContext() noexcept {
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------
-// Creates the OpenGL ES context and the renderer: the OpenGL ES 3.0 path if possible (and not forced to 2.0), else the 2.0 path.
+// Creates the OpenGL ES context and the renderer: the OpenGL ES 3.2 path if possible (and not forced to 2.0), else the 2.0 path.
 // Returns 'false' if neither is possible, in which case another backend must be used (the window is still usable by SDL).
 //------------------------------------------------------------------------------------------------------------------------------------------
 bool VideoBackend_GLES::tryInitRenderers(SDL_Window* const pSdlWindow) noexcept {
@@ -133,13 +133,13 @@ bool VideoBackend_GLES::tryInitRenderers(SDL_Window* const pSdlWindow) noexcept 
     ASSERT(!mGlContext);
     mpSdlWindow = pSdlWindow;
 
-    // OpenGL ES 3.0 first, then 2.0. Note: a context asked for as 2.0 can be a later version, the 2.0 path is used with it anyway.
+    // OpenGL ES 3.2 first, then 2.0. Note: a context asked for as 2.0 can be a later version, the 2.0 path is used with it anyway.
     GApi api = GApi::Gles3;
 
-    if (mbForceGles2 || (!createGlContext(3))) {
+    if (mbForceGles2 || (!createGlContext(3, 2))) {
         api = GApi::Gles2;
 
-        if (!createGlContext(2)) {
+        if (!createGlContext(2, 0)) {
             mpSdlWindow = nullptr;
             return false;
         }

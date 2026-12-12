@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------------------------------------------------------------------
-// GLES renderer: the shader programs, for the OpenGL ES 3.0 and 2.0 paths.
+// GLES renderer: the shader programs, for the OpenGL ES 3.2 and 2.0 paths.
 // Versions of the shaders in 'vulkan_shaders', which they must be kept in step with. Differences:
 //
 //  (1) Specialization constants become preprocessor defines: one program per variant.
@@ -7,7 +7,7 @@
 //      the near and far planes exactly as with Vulkan (the light diminishing still uses the Vulkan depth, as there).
 //  (3) The post shaders (present, crossfade, quads) draw straight to the window with OpenGL's y up NDC, while the images drawn by the
 //      main render path keep the Vulkan layout: first row at the top (so 'gl_FragCoord' in the sky shader matches Vulkan's).
-//  (4) GLSL ES 3.00: no implicit int/uint/float conversions, casts and 'u'/'.0' literal suffixes where needed.
+//  (4) GLSL ES 3.20: no implicit int/uint/float conversions, casts and 'u'/'.0' literal suffixes where needed.
 //  (5) GLSL ES 1.00: no integers, integer textures or flat varyings. PSX VRAM texels are read as their 2 bytes and decoded with float
 //      arithmetic (exact: small integers), values that are the same at all vertices are rounded back after interpolation.
 //------------------------------------------------------------------------------------------------------------------------------------------
@@ -27,9 +27,9 @@
 BEGIN_NAMESPACE(GShaders)
 
 //==========================================================================================================================================
-// OpenGL ES 3.0: GLSL ES 3.00
+// OpenGL ES 3.2: GLSL ES 3.20
 //==========================================================================================================================================
-static constexpr const char* const SRC3_HEADER = R"(#version 300 es
+static constexpr const char* const SRC3_HEADER = R"(#version 320 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -760,7 +760,7 @@ void main() {
 }
 )";
 
-// Post shaders: as for OpenGL ES 3.0
+// Post shaders: as for OpenGL ES 3.2
 static constexpr const char* const SRC2_QUAD_VS = R"(
 attribute vec2 in_corner;
 
@@ -904,7 +904,7 @@ static constexpr ProgramDef PROGRAM_DEFS[(uint32_t) GProgram::NUM_PROGRAMS] = {
     { ProgramKind::Post, "#define GAMMA_ADJUST 1\n#define MASKED 1\n",          SRC3_QUAD_VS,       SRC3_QUAD_FS,           SRC2_QUAD_VS,       SRC2_QUAD_FS        },  // QuadMasked_Gamma
 };
 
-// Vertex attribute names and their locations (OpenGL ES 2.0 binds them before linking, the GLSL ES 3.00 shaders declare them)
+// Vertex attribute names and their locations (OpenGL ES 2.0 binds them before linking, the GLSL ES 3.20 shaders declare them)
 static constexpr struct { GLuint location; const char* name; } ATTRIB_BINDINGS[] = {
     { ATTRIB_POS,               "in_pos"                    },
     { ATTRIB_COLOR_LIGHTDIM,    "in_color_lightDimFlags"    },
@@ -975,7 +975,7 @@ static std::string makeShaderSource(const ProgramDef& def, const bool bVertexSha
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------
-// Program binaries: core in OpenGL ES 3.0, 'OES_get_program_binary' in OpenGL ES 2.0
+// Program binaries: core in OpenGL ES 3.2, 'OES_get_program_binary' in OpenGL ES 2.0
 //------------------------------------------------------------------------------------------------------------------------------------------
 static void setProgramBinary(const GLuint program, const GLenum format, const void* const pData, const GLsizei size) noexcept {
     if (gApi == GApi::Gles3) {
@@ -1207,7 +1207,7 @@ void init(const GShaderOptions& options) noexcept {
     SDL_Log(
         "PsyDoom GLES: %u shader programs (%s%s), %u from the shader cache",
         numPrograms,
-        (gApi == GApi::Gles3) ? "GLSL ES 3.00" : "GLSL ES 1.00",
+        (gApi == GApi::Gles3) ? "GLSL ES 3.20" : "GLSL ES 1.00",
         (options.bInstancing) ? ", instancing" : "",
         numFromCache
     );

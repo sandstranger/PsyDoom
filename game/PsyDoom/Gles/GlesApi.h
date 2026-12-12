@@ -1,8 +1,8 @@
 #pragma once
 
 //------------------------------------------------------------------------------------------------------------------------------------------
-// Includes the OpenGL ES 3.0 and 2.0 API (and the extensions) for the GLES renderer: the 'glad' loader (third_party_libs/glad).
-// The loader was generated without 'khrplatform.h', which provides the 'khronos_xxx' types it uses, so include that first.
+// Includes the OpenGL ES 3.2 and 2.0 API (and the extensions) for the GLES renderer: the 'glad' loader (third_party_libs/glad).
+// 'khrplatform.h' provides the 'khronos_xxx' types it uses (the loader includes it itself as well).
 // The Android NDK has it in the sysroot, SDL comes with a copy of it for the other platforms.
 //------------------------------------------------------------------------------------------------------------------------------------------
 #if PSYDOOM_GLES_RENDERER

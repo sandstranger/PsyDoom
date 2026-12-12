@@ -227,8 +227,8 @@ void initCfgSerialization_Graphics() noexcept {
     cfg.glesRendererVersion = makeConfigField(
         "GlesRendererVersion",
         "Builds with the OpenGL ES renderer (Android): which OpenGL ES version the renderer uses, 3 or 2.\n"
-        "3: OpenGL ES 3.0 (the default), with OpenGL ES 2.0 as a fallback if 3.0 is not available.\n"
-        "2: OpenGL ES 2.0 only, even if 3.0 is available: for old or buggy drivers. Slower and with fewer\n"
+        "3: OpenGL ES 3.2 (the default), with OpenGL ES 2.0 as a fallback if 3.2 is not available.\n"
+        "2: OpenGL ES 2.0 only, even if 3.2 is available: for old or buggy drivers. Slower and with fewer\n"
         "features: no GPU instancing and no per-sample shading (anti-aliasing smooths only edges).",
         gGlesRendererVersion,
         3
@@ -236,7 +236,7 @@ void initCfgSerialization_Graphics() noexcept {
 
     cfg.glesInstancing = makeConfigField(
         "GlesInstancing",
-        "Builds with the OpenGL ES renderer (Android), OpenGL ES 3.0 only: if enabled then the new renderer\n"
+        "Builds with the OpenGL ES renderer (Android), OpenGL ES 3.2 only: if enabled then the new renderer\n"
         "draws each wall, flat and sprite as one GPU instance instead of the vertices of its triangles:\n"
         "about half the data uploaded per frame and fewer vertex shader runs, with the same image.\n"
         "Disabled by default: everything is drawn as vertices, like with OpenGL ES 2.0.",

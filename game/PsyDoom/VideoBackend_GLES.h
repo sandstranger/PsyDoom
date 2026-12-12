@@ -45,7 +45,7 @@ public:
 
 private:
     SDL_Window*             mpSdlWindow;                    // The SDL window used
-    bool createGlContext(const int majorVersion) noexcept;
+    bool createGlContext(const int majorVersion, const int minorVersion) noexcept;
     void destroyGlContext() noexcept;
     bool installAngleBlobCache() noexcept;
 
