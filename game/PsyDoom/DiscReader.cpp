@@ -171,6 +171,21 @@ bool DiscReader::read(void* const pBuffer, const int32_t numBytes) noexcept {
     std::byte* pDstBytes = (std::byte*) pBuffer;
     int32_t bytesLeft = numBytes;
 
+    // PsyDoom: a track whose sectors are all payload (CD audio) is contiguous in its file, so a read of any size is
+    // one fread, and the file is then where the next read starts: no seek per sector (which also dropped the stdio
+    // buffer each time). Reads past the track's end take the loop below, as before.
+    const bool bContiguous = (mpCurTrack->blockPayloadOffset == 0) && (mpCurTrack->blockPayloadSize == mpCurTrack->blockSize);
+
+    if (bContiguous && (mCurOffset >= 0) && (numBytes <= mpCurTrack->trackPayloadSize - mCurOffset)) {
+        if ((numBytes > 0) && (std::fread(pDstBytes, (size_t) numBytes, 1, (FILE*) mpOpenFile) != 1)) {
+            std::memset(pBuffer, 0, (size_t) numBytes);
+            return false;
+        }
+
+        mCurOffset += numBytes;
+        return true;
+    }
+
     while (bytesLeft > 0) {
         // How many bytes are left in this sector? Try and read as much as we can or need from the sector:
         const int32_t sectorBytesLeft = blockPayloadSize - (mCurOffset % blockPayloadSize);

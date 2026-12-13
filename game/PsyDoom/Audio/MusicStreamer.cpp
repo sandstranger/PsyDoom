@@ -30,7 +30,11 @@ class MusicSource_CDDA : public IMusicSource {
 public:
     static constexpr uint32_t CDDA_SECTOR_SIZE = 2352;
     static constexpr uint32_t MONO_SAMPLE_SIZE = sizeof(int16_t);
-    static constexpr uint32_t NUM_BUFFER_SECTORS = 1;
+
+    // PsyDoom: 32 sectors (0.43 s of music) per read. It read one (13 ms) at a time, on the audio thread with the
+    // SPU and the other audio components locked: a fread and an fseek (which drops the stdio buffer) 75 times a
+    // second, each one able to wait on storage while the game thread waits on those locks.
+    static constexpr uint32_t NUM_BUFFER_SECTORS = 32;
     static constexpr uint32_t NUM_BUFFER_MONO_SAMPLES = (CDDA_SECTOR_SIZE * NUM_BUFFER_SECTORS) / MONO_SAMPLE_SIZE;
 
     static_assert(NUM_BUFFER_MONO_SAMPLES % 2 == 0);
@@ -90,6 +94,7 @@ public:
             }
 
             mBufferOffset = 0;  // We have a fresh buffer full of samples!
+            mBufferValidBytes = (int32_t)(samplesToRead * MONO_SAMPLE_SIZE);
         }
 
         // Should have at least 2 samples in the buffer at this point, return the requested stereo sample:
@@ -104,10 +109,12 @@ public:
     virtual size_t getCurrentStereoSampleIndex() const noexcept override {
         const uint32_t numBytesBuffered = (mDiscReader.isTrackOpen()) ? mDiscReader.tell() : 0;
 
-        if (numBytesBuffered < sizeof(mBuffer))
-            return 0;
+        // (what the last read put in the buffer: the last read of a track can be short of the buffer, by up to its
+        // 32 sectors now)
+        if ((mBufferOffset >= (int32_t) NUM_BUFFER_MONO_SAMPLES) || (numBytesBuffered < (uint32_t) mBufferValidBytes))
+            return numBytesBuffered / MONO_SAMPLE_SIZE / 2u;
 
-        const size_t numBytesConsumed = numBytesBuffered - sizeof(mBuffer) + mBufferOffset;
+        const size_t numBytesConsumed = numBytesBuffered - mBufferValidBytes + std::min<int32_t>(mBufferOffset * MONO_SAMPLE_SIZE, mBufferValidBytes);
         const size_t monoSampleIndex = numBytesConsumed / MONO_SAMPLE_SIZE;
         return monoSampleIndex / 2u;
     }
@@ -129,6 +136,7 @@ private:
 
     DiscReader  mDiscReader;                        // The disc reader used to stream the audio
     int32_t     mBufferOffset;                      // Current read position in the audio buffer
+    int32_t     mBufferValidBytes = 0;              // How much of the buffer the last read filled
     int16_t     mBuffer[NUM_BUFFER_MONO_SAMPLES];   // The CD audio buffer: we read CD audio in chunks
 };
 

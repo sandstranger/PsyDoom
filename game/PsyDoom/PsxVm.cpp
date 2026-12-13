@@ -46,17 +46,23 @@ static void SdlAudioCallback([[maybe_unused]] void* userData, Uint8* pOutput, in
     // How many samples are to be output?
     const uint32_t numSamples = (uint32_t) outputSize / (sizeof(float) * 2u);
 
-    // Lock the SPU and other audio related components that the audio thread might need access to.
-    // We lock them all here once per batch of audio samples, to reduce the overhead.
+    // PsyDoom: the SPU and the other audio components the audio thread needs are locked for a run of
+    // 'LOCKED_SAMPLES' samples at a time, not for the whole batch. The game thread takes the same locks to write the
+    // SPU (the sequencer, every frame), start sounds and change the music; it waited for a whole batch to be generated
+    // whenever it met one, and Android asks for batches of 2048 samples (46 ms of emulated SPU work, a few ms of CPU),
+    // 8 times the desktop's. 256 samples is what a desktop batch holds them for.
+    constexpr uint32_t LOCKED_SAMPLES = 256;
+    float* pOutputF = reinterpret_cast<float*>(pOutput);
+
+    for (uint32_t runStart = 0; runStart < numSamples; runStart += LOCKED_SAMPLES) {
     PsxVm::LockSpu                      spuLock;
     LockPsxcdMusicStreamer              psxcdMusicStreamerLock;
     SpuExtInputMux::LockSpuInputMux     spuInputMuxLock;
     AudioEngine::LockAudioEngine        lockAudioEngine;
 
-    // Lock the SPU and generate the requested number of samples
-    float* pOutputF = reinterpret_cast<float*>(pOutput);
+    const uint32_t runEnd = std::min(numSamples, runStart + LOCKED_SAMPLES);
 
-    for (uint32_t sampleIdx = 0; sampleIdx < numSamples; ++sampleIdx) {
+    for (uint32_t sampleIdx = runStart; sampleIdx < runEnd; ++sampleIdx) {
         // Get this sample in floating point format
         const Spu::StereoSample sample = Spu::stepCore(gSpu);
 
@@ -78,6 +84,7 @@ static void SdlAudioCallback([[maybe_unused]] void* userData, Uint8* pOutput, in
         pOutputF[0] = sampleL;
         pOutputF[1] = sampleR;
         pOutputF += 2;
+    }
     }
 }
 
